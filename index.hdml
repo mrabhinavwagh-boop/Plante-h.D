@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>झाड आरोग्य डिटेक्टर</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: sans-serif;
+            background: #000;
+            color: #fff;
+            text-align: center;
+            overflow: hidden;
+        }
+        #camera-view {
+            width: 100%;
+            height: 100vh;
+            object-fit: cover;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+        .overlay {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 100vh;
+            pointer-events: none;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .status-window {
+            background: rgba(0, 0, 0, 0.75);
+            border: 2px solid #4CAF50;
+            padding: 15px;
+            border-radius: 15px;
+            pointer-events: auto;
+        }
+        .result-panel {
+            background: rgba(0, 0, 0, 0.85);
+            border: 2px solid #2196F3;
+            padding: 20px;
+            border-radius: 15px;
+            pointer-events: auto;
+            display: none;
+            margin-bottom: 20px;
+        }
+        .timer-bar {
+            width: 100%;
+            height: 12px;
+            background: #444;
+            border-radius: 6px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+        .progress {
+            width: 0%;
+            height: 100%;
+            background: #4CAF50;
+            transition: width 0.1s linear;
+        }
+        button {
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 8px;
+            border: none;
+            background: #4CAF50;
+            color: white;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <video id="camera-view" autoplay playsinline></video>
+
+    <div class="overlay">
+        <div class="status-window" id="status-box">
+            <h3 style="margin: 0 0 8px 0;">🌿 पान कॅमेऱ्यासमोर धरा...</h3>
+            <p style="margin: 0; font-size: 14px; color: #ccc;">५ सेकंद स्थिर ठेवा</p>
+            <div class="timer-bar"><div class="progress" id="progress-bar"></div></div>
+        </div>
+
+        <div class="result-panel" id="result-box">
+            <h2 style="margin-top: 0; color: #4CAF50;">📊 डिटेक्शन रिझल्ट</h2>
+            <p id="health-text" style="font-size: 18px; font-weight: bold;">आरोग्य: --%</p>
+            <p id="water-text" style="font-size: 16px;">पाण्याची गरज: --</p>
+            <button onclick="resetScan()">पुढील स्कॅन करा</button>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById('camera-view');
+        const progressBar = document.getElementById('progress-bar');
+        const statusBox = document.getElementById('status-box');
+        const resultBox = document.getElementById('result-box');
+        const healthText = document.getElementById('health-text');
+        const waterText = document.getElementById('water-text');
+
+        let scanTimer = 0;
+        let isScanning = true;
+
+        // मागील कॅमेरा सुरू करणे
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+            .then(stream => {
+                video.srcObject = stream;
+            })
+            .catch(err => {
+                alert('कॅमेरा सुरू करण्यात अडचण आली. कृपया ब्राउझरला कॅमेरा परमिशन द्या.');
+            });
+
+        function startDetection() {
+            const interval = setInterval(() => {
+                if (!isScanning) {
+                    clearInterval(interval);
+                    return;
+                }
+                
+                scanTimer += 100;
+                let percent = (scanTimer / 5000) * 100;
+                progressBar.style.width = percent + '%';
+
+                if (scanTimer >= 5000) {
+                    clearInterval(interval);
+                    completeDetection();
+                }
+            }, 100);
+        }
+
+        function completeDetection() {
+            isScanning = false;
+            statusBox.style.display = 'none';
+            resultBox.style.display = 'block';
+            
+            // नमुना रिझल्ट (पुढे यामध्ये खऱ्या रंगांचे विश्लेषण जोडता येईल)
+            const health = Math.floor(Math.random() * (96 - 68 + 1)) + 68;
+            const needsWater = health < 80;
+            
+            healthText.innerText = `आरोग्य: ${health}% हेल्दी`;
+            waterText.innerText = needsWater ? 'पाण्याची गरज: त्वरित पाणी द्या 💧' : 'पाण्याची गरज: ओलावा योग्य आहे ✅';
+
+            speakResults(`डिटेक्शन पूर्ण झाले. झाडाचे आरोग्य ${health} टक्के आहे. ${needsWater ? 'या झाडाला पाण्याची गरज आहे.' : 'हे झाड एकदम सुस्थितीत आहे.'}`);
+        }
+
+        function speakResults(text) {
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'mr-IN';
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function resetScan() {
+            scanTimer = 0;
+            progressBar.style.width = '0%';
+            resultBox.style.display = 'none';
+            statusBox.style.display = 'block';
+            isScanning = true;
+            startDetection();
+        }
+
+        video.onplaying = () => {
+            startDetection();
+        };
+    </script>
+</body>
+</html>
